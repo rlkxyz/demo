@@ -16,14 +16,18 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
    dx = quanto o centro da camada desvia do eixo do burger.
    show = quanto essa camada "aparece" embaixo da de cima (o quanto
    ela faz a pilha crescer). É o que permite montar o burger com
-   qualquer combinação de ingredientes sem abrir buraco. */
+   qualquer combinação de ingredientes sem abrir buraco.
+   thick + sink = a carne é grossa e o queijo escorre por cima dela: o
+   show da carne vale pra quem senta reto em cima (pão, outra carne) e o
+   queijo desce `sink` disso. Sem essa diferença a carne sumia espremida
+   entre os pães quando não tinha queijo. */
 const L = {
   bun_bottom: { img: 'bun-bot', w: 565, h: 163, dx: 0,   show: 100 },
   lettuce:    { img: 'lettuce', w: 642, h: 157, dx: 4,   show: 55 },
   tomato:     { img: 'tomato',  w: 548, h: 118, dx: -23, show: 40 },
-  patty:      { img: 'patty',   w: 580, h: 135, dx: -9,  show: 55 },
-  patty2:     { img: 'patty',   w: 580, h: 135, dx: 6,   show: 55 },
-  cheese:     { img: 'cheese',  w: 575, h: 127, dx: 6,   show: 45 },
+  patty:      { img: 'patty',   w: 580, h: 133, dx: -9,  show: 100, thick: true },
+  patty2:     { img: 'patty',   w: 580, h: 133, dx: 6,   show: 100, thick: true },
+  cheese:     { img: 'cheese',  w: 575, h: 126, dx: 6,   show: 45, sink: 45 },
   bacon:      { img: 'bacon',   w: 587, h: 178, dx: 14,  show: 48 },
   onion_red:  { img: 'onion',   w: 575, h: 102, dx: 7,   show: 45 },
   pickle:     { img: 'pickle',  w: 566, h: 90,  dx: 3,   show: 40 },
@@ -73,7 +77,9 @@ function layout(ids) {
   for (let i = 0; i < present.length; i++) {
     const id = present[i];
     pos[id] = { bottom, k: i };
-    bottom -= L[id].show;                  // a próxima sobe
+    const next = L[present[i + 1]];
+    const sink = L[id].thick && next ? (next.sink ?? 0) : 0;
+    bottom -= L[id].show - sink;           // a próxima sobe
   }
   const top = Math.min(...present.map(id => pos[id].bottom - hOf(L[id])));
   const height = 0 - top;                  // altura total da pilha
@@ -343,7 +349,8 @@ function initBuilder() {
   const stack = document.getElementById('buildStack');
   if (!stack) return null;
 
-  const made = new Set();
+  const els = new Map();       // id -> <img> que está no palco
+  const leaving = new Map();   // id -> timer da animação de saída
   let tilt = 0, cur = 0, target = 0;
 
   stage?.addEventListener('pointermove', e => {
@@ -355,21 +362,33 @@ function initBuilder() {
   function setStack(ids) {
     /* cria o que falta */
     ids.forEach(id => {
-      if (!L[id] || made.has(id)) return;
+      if (!L[id]) return;
+      /* Voltou antes de terminar de sair (clique rápido): reaproveita o
+         mesmo elemento. Criar outro deixava dois com o mesmo data-layer no
+         palco, o applyLayout posicionava o que estava saindo e o novo
+         ficava sem --y, parado no topo da pilha. */
+      if (leaving.has(id)) {
+        clearTimeout(leaving.get(id));
+        leaving.delete(id);
+        els.get(id).classList.remove('is-out');
+        return;
+      }
+      if (els.has(id)) return;
       const el = makeLayer(id);
       el.classList.add('is-in');
       stack.appendChild(el);
-      made.add(id);
+      els.set(id, el);
       requestAnimationFrame(() => el.classList.remove('is-in'));
     });
     /* tira o que saiu */
-    [...made].forEach(id => {
-      if (ids.includes(id)) return;
-      const el = stack.querySelector(`[data-layer="${id}"]`);
-      made.delete(id);
-      if (!el) return;
+    els.forEach((el, id) => {
+      if (ids.includes(id) || leaving.has(id)) return;
       el.classList.add('is-out');
-      setTimeout(() => el.remove(), 320);
+      leaving.set(id, setTimeout(() => {
+        el.remove();
+        els.delete(id);
+        leaving.delete(id);
+      }, 320));
     });
     const known = ids.filter(id => L[id]);
     applyLayout(stack, known);
