@@ -1,9 +1,9 @@
 /* ============================================================
-   Brasa Burger — pilha de camadas em foto real
+   Chapa 22 · pilha de camadas em foto real (motor da demo Oliv)
    As camadas saíram de uma foto de burger explodido, recortadas
    uma a uma com fundo transparente. Aqui elas são empilhadas em
    CSS 3D: montam o burger, separam no scroll e reagem ao mouse.
-   Sem WebGL, sem modelo 3D — e com cara de foto porque é foto.
+   Sem WebGL, sem modelo 3D, e com cara de foto porque é foto.
    ============================================================ */
 (() => {
 'use strict';
@@ -26,29 +26,37 @@ const L = {
   lettuce:    { img: 'lettuce', w: 642, h: 157, dx: 4,   show: 55 },
   tomato:     { img: 'tomato',  w: 548, h: 118, dx: -23, show: 40 },
   patty:      { img: 'patty',   w: 580, h: 133, dx: -9,  show: 100, thick: true },
-  patty2:     { img: 'patty',   w: 580, h: 133, dx: 6,   show: 100, thick: true },
   cheese:     { img: 'cheese',  w: 575, h: 126, dx: 6,   show: 45, sink: 45 },
+  /* adicionais do "Turbine o seu": smash 70g e blend 140g vêm cada um com
+     a sua fatia de queijo, por isso carne e queijo andam em par */
+  patty2:     { img: 'patty',   w: 580, h: 133, dx: 6,   show: 100, thick: true },
+  cheese2:    { img: 'cheese',  w: 575, h: 126, dx: -4,  show: 45, sink: 45 },
+  patty3:     { img: 'patty',   w: 580, h: 133, dx: -3,  show: 100, thick: true },
+  cheese3:    { img: 'cheese',  w: 575, h: 126, dx: 9,   show: 45, sink: 45 },
   bacon:      { img: 'bacon',   w: 587, h: 178, dx: 14,  show: 48 },
   onion_red:  { img: 'onion',   w: 575, h: 102, dx: 7,   show: 45 },
   pickle:     { img: 'pickle',  w: 566, h: 90,  dx: 3,   show: 40 },
+  /* sem foto própria: reaproveita o queijo com filtro de cor (ver
+     .bl[data-layer] no CSS) */
+  cheddar_cream: { img: 'cheese', w: 575, h: 126, dx: -6, show: 40, sink: 45 },
   bun_top:    { img: 'bun-top', w: 591, h: 200, dx: 1,   show: 0 }
 };
-const ORDER = ['bun_bottom', 'lettuce', 'tomato', 'patty', 'patty2',
-               'cheese', 'bacon', 'onion_red', 'pickle', 'bun_top'];
+const ORDER = ['bun_bottom', 'lettuce', 'tomato', 'patty', 'cheese', 'patty2', 'cheese2',
+               'patty3', 'cheese3', 'cheddar_cream', 'bacon', 'onion_red', 'pickle', 'bun_top'];
 const STACK_W = 700;
 
-/* burger da seção Anatomia (de baixo pra cima) */
-const CLASSIC = ['bun_bottom', 'lettuce', 'tomato', 'patty', 'cheese', 'bacon', 'onion_red', 'pickle', 'bun_top'];
+/* burger do topo e da Anatomia (de baixo pra cima): o Smash Duplo, o mais
+   pedido do cardápio (de exemplo) da casa */
+const CLASSIC = ['bun_bottom', 'patty', 'cheese', 'patty2', 'cheese2', 'onion_red', 'pickle', 'bun_top'];
 const LABELS = {
-  bun_top:    ['Pão brioche', 'gergelim e manteiga na chapa'],
-  pickle:     ['Picles da casa', 'conserva de 48h'],
-  onion_red:  ['Cebola roxa', 'fatiada fina na hora'],
-  bacon:      ['Bacon defumado', 'fatia grossa, bem crocante'],
-  cheese:     ['Cheddar derretido', 'escorrendo na carne ainda na chapa'],
-  patty:      ['Blend 180g', 'maminha, acém e costela'],
-  tomato:     ['Tomate italiano', 'em rodela grossa'],
-  lettuce:    ['Alface crespa', 'lavada folha por folha'],
-  bun_bottom: ['Base de brioche', 'tostada na manteiga']
+  bun_top:    ['Pão brioche', 'selado na manteiga'],
+  pickle:     ['Picles da casa', 'pepino em conserva'],
+  onion_red:  ['Cebola roxa', 'em rodela fina'],
+  cheese2:    ['Cheddar', 'derrete debaixo da tampa'],
+  patty2:     ['Smash 90g', 'a segunda bolinha'],
+  cheese:     ['Cheddar', 'fatia inteira'],
+  patty:      ['Smash 90g', 'prensado na chapa a 230 °C'],
+  bun_bottom: ['Pão brioche', 'com molho 22']
 };
 
 /* ---------- monta a pilha ---------- */
@@ -116,7 +124,10 @@ function initHero() {
   if (!stage || !stack || !sticky) return;
 
   CLASSIC.forEach(id => stack.appendChild(makeLayer(id)));
-  applyLayout(stack, CLASSIC);
+  const stackH = applyLayout(stack, CLASSIC);
+  /* altura da pilha aberta em unidades da foto: a pilha mais a separação
+     entre as camadas (o --i vai de -(n-1)/2 a +(n-1)/2) */
+  const openH = sep => stackH + (CLASSIC.length - 1) * sep;
 
   /* labels da anatomia */
   const labelLayer = document.getElementById('labelLayer');
@@ -138,14 +149,20 @@ function initHero() {
     leaderEls.push({ line, dot });
     if (listEl) {
       const li = document.createElement('li');
-      li.innerHTML = `<i>${String(i + 1).padStart(2, '0')}</i><span>${t} <span class="muted">· ${s}</span></span>`;
+      /* .al-of e .al-dot só aparecem/somem no celular, onde a lista vira um card */
+      li.innerHTML = `<i>${String(i + 1).padStart(2, '0')}<small class="al-of">/${String(topDown.length).padStart(2, '0')}</small></i>` +
+        `<span>${t} <span class="muted"><span class="al-dot">· </span>${s}</span></span>`;
       listEl.appendChild(li);
     }
   });
   const listItems = listEl ? [...listEl.children] : [];
+  const layerEls = topDown.map(id => stack.querySelector(`[data-layer="${id}"]`));
 
   const heroCopy = document.getElementById('heroCopy');
+  const heroText = heroCopy?.querySelector('.hero-text');
+  const topo = document.getElementById('hdr');
   const anatomy = document.getElementById('anatomy');
+  const anatHead = anatomy?.querySelector('.anatomy-head');
   const scrollHint = document.getElementById('scrollHint');
   const dragHint = document.getElementById('dragHint');
   const word = stage.querySelector('.stage-word');
@@ -213,8 +230,17 @@ function initHero() {
     const p = progress();
     const mob = isMobile();
 
+    /* Linha do tempo do scroll. No desktop as etiquetas aparecem todas de uma
+       vez. No celular a legenda é uma camada por vez, então o burger abre
+       logo no começo e cada camada ganha o seu trecho de scroll
+       (antes elas acendiam todas num trecho curto e a contagem pulava do 1
+       pro 9). anat = janela em que o título e a legenda ficam na tela. */
+    const TL = mob
+      ? { open: [.05, .17], close: [.9, .99], center: [.04, .17], hero: .05, anat: [.12, .9], steps: [.19, .87] }
+      : { open: [.16, .5], close: [.84, .99], center: [.12, .5], hero: .13, anat: [.13, 2] };
+
     /* explosão por scroll: sobe até o meio da seção e volta no fim */
-    const open = smooth(.16, .5, p) * (1 - smooth(.84, .99, p));
+    const open = smooth(TL.open[0], TL.open[1], p) * (1 - smooth(TL.close[0], TL.close[1], p));
 
     /* proximidade do mouse: 1 em cima da pilha, zero a 150px dela. É isso
        que entreabre o burger no hero sem precisar rolar. Vale só enquanto
@@ -234,11 +260,35 @@ function initHero() {
 
     /* escala: grande no hero, encolhe quando a anatomia abre pra caber nas
        etiquetas. O tamanho do hero sai da tela, não de um número fixo. */
-    const sA = mob ? .38 : clamp(Math.min(innerHeight * .58 / 640, innerWidth * .365 / 700), .46, .78);
-    /* Aberta, a pilha ocupa a altura dela mais a separação das 9 camadas:
-       628 + 2 * 104 * 4 ≈ 1460 unidades da foto. Daí sai a escala que faz
-       a anatomia inteira caber na tela, com folga pro header e pras etiquetas. */
-    const sB = mob ? .33 : clamp(Math.min((innerHeight - 132) / 1460, innerWidth * .30 / 700), .3, .56);
+    /* No celular o burger do hero cabe entre a barra do topo e o texto,
+       medidos de verdade (o texto e a comanda ocupam a metade de baixo). */
+    const box0 = sticky.getBoundingClientRect();
+    let heroMid = 0, sA;
+    if (mob && heroText) {
+      const top = (topo?.offsetHeight || 58) + 10;
+      const bot = heroText.getBoundingClientRect().top - box0.top - 6;
+      const room = Math.max(bot - top, 120);
+      sA = clamp(Math.min(room / stackH, innerWidth * .62 / 700), .2, .4);
+      heroMid = (top + bot) / 2 - box0.height / 2;
+    } else {
+      sA = clamp(Math.min((innerHeight - 64) * .6 / 640, innerWidth * .33 / 700), .42, .74);
+    }
+    /* Aberta, a pilha ocupa a altura dela mais a separação das camadas
+       (openH). Daí sai a escala que faz a anatomia inteira caber na tela,
+       com folga pro header e pras etiquetas. */
+    const box = sticky.getBoundingClientRect();
+    /* No celular o burger aberto tem que caber entre o título e o card da
+       legenda, senão o pão de cima cobre o título em celular baixo. Mede os
+       dois de verdade em vez de chutar. */
+    let gapMid = 0, room = 0;
+    if (mob && anatHead && listEl) {
+      const top = anatHead.getBoundingClientRect().bottom - box.top + 16;
+      const bot = listEl.getBoundingClientRect().top - box.top - 16;
+      room = bot - top;
+      gapMid = (top + bot) / 2 - box.height / 2;
+    }
+    const sB = mob ? clamp(Math.min(room / openH(84), innerWidth * .82 / 700), .18, .36)
+                   : clamp(Math.min((innerHeight - 132) / openH(104), innerWidth * .30 / 700), .3, .56);
     /* no hover ela encolhe um pouco, senão as camadas separadas vazam pra fora */
     const targetScale = sA + (sB - sA) * open - hov * .07;
     scale += (targetScale - scale) * Math.min(1, dt * 6);
@@ -246,12 +296,12 @@ function initHero() {
     /* posição: o burger fica no centro nas duas fases. No hero sobe um
        pouco pra abrir espaço pro texto do rodapé; no celular sobe bem mais,
        porque lá o texto ocupa a metade de baixo. */
-    const toCenter = smooth(.12, .5, p);
-    const box = sticky.getBoundingClientRect();
-    const toy = (1 - toCenter) * -box.height * (mob ? .25 : .055);
+    const toCenter = smooth(TL.center[0], TL.center[1], p);
+    const toy = (1 - toCenter) * (mob ? heroMid : -box.height * .02 + 28) + gapMid * open;
     oy += (toy - oy) * Math.min(1, dt * 5);
 
     /* inclinação com inércia */
+    /* balanço e flutuação andam sozinhos: param com "menos movimento" */
     const idle = REDUCED ? 0 : Math.sin(now / 2600) * .16;
     cx += ((dragging ? tx : tx + idle) - cx) * Math.min(1, dt * 5);
     cy += (ty - cy) * Math.min(1, dt * 5);
@@ -263,7 +313,7 @@ function initHero() {
       `translate3d(0, ${(oy + float).toFixed(1)}px, 0)` +
       ` rotateX(${(-cy * 7).toFixed(2)}deg) rotateY(${(cx * 9).toFixed(2)}deg)`;
 
-    /* fundo reagindo: brasa acende no hover e abaixa quando a anatomia abre */
+    /* fundo reagindo: a chapa e o vapor abaixam quando a anatomia abre */
     setVar(sticky, '--hov', hov, 2);
     setVar(sticky, '--plate', 1 - open * .75, 2);
     setVar(sticky, '--smoke', 1 - open * .45, 2);
@@ -276,15 +326,19 @@ function initHero() {
     }
     if (!cueGone && p > .03) { cueGone = true; dragHint?.classList.add('gone'); }
 
-    /* hero <-> anatomia */
-    const want = p > .13 ? 1 : 0;
+    /* hero <-> anatomia. No desktop as duas trocam juntas; no celular o título
+       da anatomia só entra com o burger já aberto e sai antes dele fechar,
+       senão sobrava o card da legenda vazio no fim da seção. */
+    const heroOff = p > TL.hero;
+    const anatOn = p > TL.anat[0] && p < TL.anat[1];
+    const want = (heroOff ? 1 : 0) + (anatOn ? 2 : 0);
     if (want !== phase) {
       phase = want;
-      heroCopy?.classList.toggle('fade', phase === 1);
-      word?.classList.toggle('dim', phase === 1);
-      anatomy?.classList.toggle('on', phase === 1);
-      anatomy?.setAttribute('aria-hidden', phase === 1 ? 'false' : 'true');
-      if (scrollHint) scrollHint.style.opacity = phase === 1 ? 0 : 1;
+      heroCopy?.classList.toggle('fade', heroOff);
+      word?.classList.toggle('dim', heroOff);
+      anatomy?.classList.toggle('on', anatOn);
+      anatomy?.setAttribute('aria-hidden', anatOn ? 'false' : 'true');
+      if (scrollHint) scrollHint.style.opacity = heroOff ? 0 : 1;
     }
 
     /* etiquetas ancoradas na posição real de cada camada */
@@ -333,9 +387,19 @@ function initHero() {
       ld.dot.setAttribute('cx', s.ax + 5); ld.dot.setAttribute('cy', s.ay);
       ld.dot.setAttribute('fill-opacity', '1');
     });
-    if (mob && cur !== lastCur) {
+    /* celular: a camada da vez sai do trecho de scroll dela, uma por uma,
+       e fica em destaque no burger (as outras apagam) */
+    if (mob) {
+      const n = topDown.length;
+      cur = anatOn ? clamp(Math.floor((p - TL.steps[0]) / (TL.steps[1] - TL.steps[0]) * n), 0, n - 1) : -1;
+    }
+    const focus = mob && cur >= 0;
+    if (cur !== lastCur || focus !== stack.classList.contains('focus')) {
       lastCur = cur;
-      listItems.forEach((li, i) => li.classList.toggle('cur', i === cur));
+      if (mob) listItems.forEach((li, i) => li.classList.toggle('cur', i === cur));
+      layerEls.forEach((el, i) => el?.classList.toggle('cur', focus && i === cur));
+      stack.classList.toggle('focus', focus);
+      listEl?.style.setProperty('--prog', cur < 0 ? 0 : (cur + 1) / topDown.length);
     }
   }
   requestAnimationFrame(frame);
@@ -425,7 +489,7 @@ try {
   const b = initBuilder();
   window.Burger3D = { setStack: ids => b?.setStack(ids), ok: true };
 } catch (err) {
-  console.warn('[brasa] pilha indisponível:', err);
+  console.warn('[chapa22] pilha indisponível:', err);
   window.Burger3D = { setStack() {}, ok: false };
 }
 document.dispatchEvent(new Event('burger3d:ready'));
