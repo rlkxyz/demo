@@ -167,6 +167,8 @@ function initHero() {
   const dragHint = document.getElementById('dragHint');
   const word = stage.querySelector('.stage-word');
   const swIn = stage.querySelector('.sw-in');
+  const swBase = stage.querySelector('.sw-base');
+  let capKey = '', capPx = 0;
 
   /* Escrever custom property é recalcular estilo da seção inteira. Como o
      loop roda a 60fps, só escreve quando o valor arredondado muda. */
@@ -260,19 +262,28 @@ function initHero() {
 
     /* escala: grande no hero, encolhe quando a anatomia abre pra caber nas
        etiquetas. O tamanho do hero sai da tela, não de um número fixo. */
-    /* No celular o burger do hero cabe entre a barra do topo e o texto,
-       medidos de verdade (o texto e a comanda ocupam a metade de baixo). */
+    /* No hero o burger fica na frente do nome gigante, cobrindo só o pé das
+       letras (uns 15% da altura delas), e desce até a chapa. Tudo medido de
+       verdade: no celular o limite de baixo é o texto, no PC é o rodapé. */
     const box0 = sticky.getBoundingClientRect();
     let heroMid = 0, sA;
+    /* pé das letras = linha de base (marcador .sw-base); altura da letra =
+       0,81 do tamanho da fonte (Big Shoulders) */
+    const pe = swBase && word ? swBase.getBoundingClientRect().bottom - box0.top : 0;
+    const vk = innerWidth + 'x' + innerHeight;
+    if (vk !== capKey) { capKey = vk; capPx = swIn ? parseFloat(getComputedStyle(swIn).fontSize) * .81 : 0; }
+    const cap = capPx;
+    const wTop = pe > 0 && cap > 0 ? pe - cap * (mob ? .2 : .14) : (topo?.offsetHeight || 58) + 10;
     if (mob && heroText) {
-      const top = (topo?.offsetHeight || 58) + 10;
-      const bot = heroText.getBoundingClientRect().top - box0.top - 6;
-      const room = Math.max(bot - top, 120);
-      sA = clamp(Math.min(room / stackH, innerWidth * .62 / 700), .2, .4);
-      heroMid = (top + bot) / 2 - box0.height / 2;
+      /* folga de 16px: a flutuação do burger (8px) e a sombra não pisam no texto */
+      const bot = heroText.getBoundingClientRect().top - box0.top - 16;
+      const room = Math.max(bot - wTop, 120);
+      sA = clamp(Math.min(room / stackH, innerWidth * .62 / 700), .2, .42);
     } else {
-      sA = clamp(Math.min((innerHeight - 64) * .6 / 640, innerWidth * .33 / 700), .42, .74);
+      const bot = box0.height - Math.max(130, box0.height * .16);
+      sA = clamp(Math.min((bot - wTop) / stackH, innerWidth * .34 / 700), .34, .7);
     }
+    heroMid = wTop + stackH * sA / 2 - box0.height / 2;
     /* Aberta, a pilha ocupa a altura dela mais a separação das camadas
        (openH). Daí sai a escala que faz a anatomia inteira caber na tela,
        com folga pro header e pras etiquetas. */
@@ -297,7 +308,7 @@ function initHero() {
        pouco pra abrir espaço pro texto do rodapé; no celular sobe bem mais,
        porque lá o texto ocupa a metade de baixo. */
     const toCenter = smooth(TL.center[0], TL.center[1], p);
-    const toy = (1 - toCenter) * (mob ? heroMid : -box.height * .02 + 28) + gapMid * open;
+    const toy = (1 - toCenter) * heroMid + gapMid * open;
     oy += (toy - oy) * Math.min(1, dt * 5);
 
     /* inclinação com inércia */
@@ -317,12 +328,15 @@ function initHero() {
     setVar(sticky, '--hov', hov, 2);
     setVar(sticky, '--plate', 1 - open * .75, 2);
     setVar(sticky, '--smoke', 1 - open * .45, 2);
+    /* onde o pão de baixo encosta na chapa (a luz, a sombra, o vapor e a
+       foto da chapa seguem esse ponto) e a faísca subindo mais rápido com o scroll */
+    setVar(sticky, '--chao', box.height / 2 + oy + stackH * scale * .46, 0);
+    setVar(sticky, '--fy', p * box.height * 1.4, 0);
 
     /* a marca do fundo anda menos que o burger, pra parecer mais longe */
     if (swIn) {
       swIn.style.transform =
-        `translate3d(${(-cx * 15).toFixed(1)}px, ${(oy * .45 - cy * 8).toFixed(1)}px, 0)` +
-        ` scale(${(1 + open * .05).toFixed(4)})`;
+        `translate3d(${(-cx * 12).toFixed(1)}px, ${(-cy * 6 - open * 40).toFixed(1)}px, 0)`;
     }
     if (!cueGone && p > .03) { cueGone = true; dragHint?.classList.add('gone'); }
 

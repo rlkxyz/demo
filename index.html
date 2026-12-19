@@ -14,6 +14,7 @@
 <script src="js/mapa.js" defer></script>
 <script src="js/app.js" defer></script>
 <script src="js/burger.js" defer></script>
+<script src="js/brasas.js" defer></script>
 <script src="js/SmoothScroll.js" defer></script>
 <script src="js/rolagem.js" defer></script>
 </head>
@@ -40,18 +41,25 @@
 <!-- ============ A CHAPA (palco preso no scroll) ============ -->
 <section class="stage-wrap" id="stage" aria-label="Chapa 22">
   <div class="stage-sticky">
-    <div class="stage-word" aria-hidden="true"><span class="sw-in">22</span></div>
+    <!-- fundo: luz quente da chapa, faísca subindo (foto), o nome gigante,
+         a chapa de verdade (foto) e o vapor saindo dela -->
+    <div class="hero-luz" aria-hidden="true"></div>
+    <div class="faiscas" aria-hidden="true"><i></i><i></i></div>
+    <div class="stage-word">
+      <h1 class="sw-in"><span class="sw-chapa">Chapa</span> <span class="sw-22">22</span><span class="sr-only">, smash burger prensado na chapa no Centro de Cabo Frio</span><span class="sw-base" aria-hidden="true"></span></h1>
+    </div>
     <div class="chapa-plano" aria-hidden="true"></div>
-    <div class="vapor" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="vapor" aria-hidden="true"><i></i><i></i><i></i></div>
 
     <div class="burger-wrap" id="burgerWrap" aria-hidden="true">
       <div class="burger-stack" id="burgerStack"></div>
     </div>
+    <canvas class="brasas" id="brasas" aria-hidden="true"></canvas>
 
     <div class="hero" id="heroCopy">
       <div class="hero-text">
         <p class="placa placa-hero" id="heroStatus"><b>Aberto</b><span>Centro de Cabo Frio</span></p>
-        <h1><span>Smash</span> <span>prensado</span> <span>na chapa.</span></h1>
+        <p class="hero-lead">Smash prensado na chapa.</p>
         <p class="hero-sub">Hamburgueria no <b>Centro de Cabo Frio</b>. Bolinha de 90g amassada na hora, entrega de 25 a 60 minutos ou retirada no balcão.</p>
         <a class="hero-link" href="#cardapio">Ver o cardápio inteiro</a>
       </div>
